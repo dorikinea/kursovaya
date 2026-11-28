@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asset Collector | Регистрация</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-box">
+            <h1>Регистрация</h1>
+            <p class="subtitle">Создайте новый аккаунт</p>
+            
+            <form id="register-form">
+                <div class="input-group">
+                    <label for="reg-username">Имя пользователя</label>
+                    <input type="text" id="reg-username" placeholder="Придумайте логин" required>
+                </div>
+                <div class="input-group">
+                    <label for="reg-password">Пароль</label>
+                    <input type="password" id="reg-password" placeholder="Придумайте пароль" required>
+                </div>
+                <div class="input-group">
+                    <label for="reg-password-confirm">Повторите пароль</label>
+                    <input type="password" id="reg-password-confirm" placeholder="Повторите пароль" required>
+                </div>
+                
+                <button type="submit" class="btn-primary">Зарегистрироваться</button>
+            </form>
+
+            <p class="switch-text">
+                Уже есть аккаунт? <a href="login.html">Войти</a>
+            </p>
+        </div>
+    </div>
+</body>
+<script src="auth.js"></script>
+</html>

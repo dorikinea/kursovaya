@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asset Collector | Медиатека</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Проверка авторизации -->
+    <script>
+        if (!localStorage.getItem('currentUser')) {
+            window.location.href = 'register.html';
+        }
+    </script>
+
+    <!-- Верхняя панель -->
+    <header class="main-header">
+        <div class="burger-menu" id="burger-btn">
+            <div></div><div></div><div></div>
+        </div>
+        
+        <!-- Строка поиска -->
+        <div class="search-container">
+            <input type="text" id="search-input" placeholder="Поиск по названию...">
+        </div>
+
+        <!-- Иконка тегов (пока просто кнопка) -->
+        <button class="icon-btn" id="tags-btn" title="Фильтр по тегам">
+            🏷️
+        </button>
+    </header>
+
+    <!-- Выезжающее меню -->
+    <nav class="side-menu" id="side-menu">
+        <div class="menu-header">
+            <h2>Меню</h2>
+        </div>
+        <ul class="menu-list">
+            <li><a href="#" id="upload-btn">Выгрузить ассет</a></li>
+            <li><a href="#" id="admin-btn">Режим администратора</a></li>
+        </ul>
+        <div class="menu-footer">
+            <a href="login.html" class="logout-btn" id="logout-btn">Выйти из аккаунта</a>
+        </div>
+    </nav>
+    <div class="overlay" id="overlay"></div>
+
+    <!-- Сетка с карточками ассетов -->
+    <main class="content">
+        <h1 class="page-title">Все ассеты</h1>
+        <div class="assets-grid" id="assets-grid">
+            <!-- Сюда будут добавляться карточки через JS -->
+            <p class="empty-text">Пока здесь пусто...</p>
+        </div>
+    </main>
+
+    <!-- Модальное окно для загрузки файла (скрыто по умолчанию) -->
+    <div class="modal-overlay" id="upload-modal">
+        <div class="modal-box">
+            <h2>Загрузка ассета</h2>
+            <form id="upload-form">
+                <!-- Зона Drag-and-Drop -->
+                <div class="drop-zone" id="drop-zone">
+                    <p>Перетащите файл сюда<br>или <span>нажмите для выбора</span></p>
+                    <input type="file" id="file-input" hidden>
+                </div>
+                <p id="file-name-display" class="file-name"></p>
+
+                <div class="input-group">
+                    <label>Название</label>
+                    <input type="text" id="asset-title" required>
+                </div>
+                <div class="input-group">
+                    <label>Описание</label>
+                    <textarea id="asset-desc" rows="3"></textarea>
+                </div>
+                <div class="input-group">
+                    <label>Теги (через запятую)</label>
+                    <input type="text" id="asset-tags" placeholder="Например: оружие, текстура, v1">
+                </div>
+                
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="close-modal">Отмена</button>
+                    <button type="submit" class="btn-primary">Загрузить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
