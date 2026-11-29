@@ -118,6 +118,75 @@ public class Main {
             exchange.getResponseBody().write(response);
             exchange.close();
         });
+                // 6. ОБРАБОТЧИК ПОЛУЧЕНИЯ ВСЕХ ТЕГОВ (для фильтра)
+        server.createContext("/api/tags", exchange -> {
+            String json = DatabaseHandler.getAllTags();
+            byte[] response = json.getBytes("UTF-8");
+            exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+
+        // 7. ПРОВЕРКА ПАРОЛЯ АДМИНИСТРАТОРА
+        server.createContext("/api/admin/login", exchange -> {
+            if ("POST".equals(exchange.getRequestMethod())) {
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                
+                // Проверяем по базе данных
+                String result = DatabaseHandler.checkAdminPassword(body);
+                
+                byte[] response = result.getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, response.length);
+                exchange.getResponseBody().write(response);
+                exchange.close();
+            }
+        });
+
+        // 8. ОБНОВЛЕНИЕ АССЕТА
+        server.createContext("/api/assets/update", exchange -> {
+            if ("POST".equals(exchange.getRequestMethod())) {
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                // Формат данных: id|title|description|status|tags
+                String[] parts = body.split("\\|", -1);
+                if (parts.length == 5) {
+                    String result = DatabaseHandler.updateAsset(
+                        Integer.parseInt(parts[0]), parts[1], parts[2], parts[3], parts[4]
+                    );
+                    byte[] response = result.getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(200, response.length);
+                    exchange.getResponseBody().write(response);
+                    exchange.close();
+                }
+            }
+        });
+
+        // 9. УДАЛЕНИЕ АССЕТА
+        server.createContext("/api/assets/delete", exchange -> {
+            if ("POST".equals(exchange.getRequestMethod())) {
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                int assetId = Integer.parseInt(body);
+                String result = DatabaseHandler.deleteAsset(assetId);
+                
+                byte[] response = result.getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, response.length);
+                exchange.getResponseBody().write(response);
+                exchange.close();
+            }
+        });
+
+                // 10. СМЕНА ПАРОЛЯ АДМИНИСТРАТОРА
+        server.createContext("/api/admin/change-password", exchange -> {
+            if ("POST".equals(exchange.getRequestMethod())) {
+                String newPassword = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                String result = DatabaseHandler.changeAdminPassword(newPassword);
+                
+                byte[] response = result.getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, response.length);
+                exchange.getResponseBody().write(response);
+                exchange.close();
+            }
+        });
 
         server.start();
         System.out.println("Сервер запущен! Перейдите по ссылке: http://localhost:8000");
@@ -271,9 +340,10 @@ class DatabaseHandler {
         } catch (SQLException e) { return "ERROR: " + e.getMessage(); }
     }
 
-    public static String getAllAssets() {
+        public static String getAllAssets() {
         StringBuilder json = new StringBuilder("[");
-        String sql = "SELECT id, title, description, file_path, file_type FROM assets";
+        String sql = "SELECT id, title, description, file_path, file_type, status FROM assets";
+        
         try (Connection conn = DriverManager.getConnection(DB_URL);
              PreparedStatement pstmt = conn.prepareStatement(sql);
              ResultSet rs = pstmt.executeQuery()) {
@@ -282,17 +352,152 @@ class DatabaseHandler {
             while (rs.next()) {
                 if (!first) json.append(",");
                 first = false;
+                
+                int assetId = rs.getInt("id");
+                String tagsJson = getTagsForAsset(conn, assetId);
+                
                 json.append(String.format(
-                    "{\"id\":%d,\"title\":\"%s\",\"desc\":\"%s\",\"file_path\":\"%s\",\"type\":\"%s\"}",
-                    rs.getInt("id"),
+                    "{\"id\":%d,\"title\":\"%s\",\"desc\":\"%s\",\"file_path\":\"%s\",\"type\":\"%s\",\"status\":\"%s\",\"tags\":%s}",
+                    assetId,
                     rs.getString("title").replace("\"", "\\\""),
                     rs.getString("description") != null ? rs.getString("description").replace("\"", "\\\"") : "",
                     rs.getString("file_path"),
-                    rs.getString("file_type")
+                    rs.getString("file_type"),
+                    rs.getString("status") != null ? rs.getString("status") : "draft",
+                    tagsJson
                 ));
             }
         } catch (SQLException e) { e.printStackTrace(); }
         json.append("]");
         return json.toString();
+    }
+
+    // Вспомогательный метод для получения тегов конкретного ассета
+    private static String getTagsForAsset(Connection conn, int assetId) throws SQLException {
+        StringBuilder tagsJson = new StringBuilder("[");
+        String sql = "SELECT t.name FROM tags t JOIN asset_tags at ON t.id = at.tag_id WHERE at.asset_id = ?";
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, assetId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                boolean firstTag = true;
+                while (rs.next()) {
+                    if (!firstTag) tagsJson.append(",");
+                    firstTag = false;
+                    tagsJson.append("\"").append(rs.getString("name")).append("\"");
+                }
+            }
+        }
+        tagsJson.append("]");
+        return tagsJson.toString();
+    }
+
+        public static String getAllTags() {
+        StringBuilder json = new StringBuilder("[");
+        String sql = "SELECT name FROM tags ORDER BY name";
+        try (Connection conn = DriverManager.getConnection(DB_URL);
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+            boolean first = true;
+            while (rs.next()) {
+                if (!first) json.append(",");
+                first = false;
+                json.append("\"").append(rs.getString("name")).append("\"");
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        json.append("]");
+        return json.toString();
+    }
+
+        public static String updateAsset(int id, String title, String desc, String status, String tags) {
+        String sql = "UPDATE assets SET title = ?, description = ?, status = ? WHERE id = ?";
+        try (Connection conn = DriverManager.getConnection(DB_URL)) {
+            // 1. Обновляем основные данные
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, title);
+                pstmt.setString(2, desc);
+                pstmt.setString(3, status);
+                pstmt.setInt(4, id);
+                pstmt.executeUpdate();
+            }
+
+            // 2. Удаляем старые теги
+            try (PreparedStatement pstmt = conn.prepareStatement("DELETE FROM asset_tags WHERE asset_id = ?")) {
+                pstmt.setInt(1, id);
+                pstmt.executeUpdate();
+            }
+
+            // 3. Добавляем новые теги (если есть)
+            if (tags != null && !tags.trim().isEmpty()) {
+                String[] tagArray = tags.split(",");
+                for (String tagName : tagArray) {
+                    tagName = tagName.trim();
+                    if (tagName.isEmpty()) continue;
+                    
+                    // Создаем тег, если нет
+                    try (PreparedStatement pstmtTag = conn.prepareStatement("INSERT OR IGNORE INTO tags(name) VALUES(?)")) {
+                        pstmtTag.setString(1, tagName);
+                        pstmtTag.executeUpdate();
+                    }
+                    // Получаем ID
+                    int tagId = 0;
+                    try (PreparedStatement pstmtGet = conn.prepareStatement("SELECT id FROM tags WHERE name = ?")) {
+                        pstmtGet.setString(1, tagName);
+                        ResultSet rsTag = pstmtGet.executeQuery();
+                        if (rsTag.next()) tagId = rsTag.getInt(1);
+                    }
+                    // Связываем
+                    if (tagId > 0) {
+                        try (PreparedStatement pstmtLink = conn.prepareStatement("INSERT OR IGNORE INTO asset_tags(asset_id, tag_id) VALUES(?, ?)")) {
+                            pstmtLink.setInt(1, id);
+                            pstmtLink.setInt(2, tagId);
+                            pstmtLink.executeUpdate();
+                        }
+                    }
+                }
+            }
+            return "SUCCESS";
+        } catch (SQLException e) { return "ERROR: " + e.getMessage(); }
+    }
+
+    public static String deleteAsset(int id) {
+        try (Connection conn = DriverManager.getConnection(DB_URL)) {
+            // Удаляем связи с тегами
+            try (PreparedStatement pstmt = conn.prepareStatement("DELETE FROM asset_tags WHERE asset_id = ?")) {
+                pstmt.setInt(1, id);
+                pstmt.executeUpdate();
+            }
+            // Удаляем сам ассет
+            try (PreparedStatement pstmt = conn.prepareStatement("DELETE FROM assets WHERE id = ?")) {
+                pstmt.setInt(1, id);
+                pstmt.executeUpdate();
+            }
+            return "SUCCESS";
+        } catch (SQLException e) { return "ERROR: " + e.getMessage(); }
+    }
+
+        public static String changeAdminPassword(String newPassword) {
+        // Обновляем пароль для пользователя с ролью 'admin'
+        String sql = "UPDATE users SET password = ? WHERE role = 'admin'";
+        try (Connection conn = DriverManager.getConnection(DB_URL);
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, newPassword);
+            int rows = pstmt.executeUpdate();
+            if (rows > 0) return "SUCCESS";
+            else return "ERROR: Админ не найден в базе";
+        } catch (SQLException e) {
+            return "ERROR: " + e.getMessage();
+        }
+    }
+
+        public static String checkAdminPassword(String password) {
+        String sql = "SELECT id FROM users WHERE role = 'admin' AND password = ?";
+        try (Connection conn = DriverManager.getConnection(DB_URL);
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, password);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) return "SUCCESS";
+            }
+        } catch (SQLException e) { return "ERROR"; }
+        return "FAIL";
     }
 }

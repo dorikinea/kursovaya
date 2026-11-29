@@ -39,6 +39,8 @@
         <ul class="menu-list">
             <li><a href="#" id="upload-btn">Выгрузить ассет</a></li>
             <li><a href="#" id="admin-btn">Режим администратора</a></li>
+            <li><a href="#" id="admin-logout-btn" style="color: #e74c3c; display: none;">Выйти из режима админа</a></li>
+            <li><a href="#" id="change-pass-btn" style="color: #f39c12; display: none;">Сменить пароль админа</a></li>
         </ul>
         <div class="menu-footer">
             <a href="login.html" class="logout-btn" id="logout-btn">Выйти из аккаунта</a>
@@ -85,6 +87,140 @@
                     <button type="submit" class="btn-primary">Загрузить</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+        <!-- Модальное окно для фильтра по тегам -->
+    <div class="modal-overlay" id="tags-modal">
+        <div class="modal-box">
+            <h2>Фильтр по тегам</h2>
+            
+            <div class="tags-group">
+                <h3>В работе</h3>
+                <label><input type="checkbox" value="draft"> Черновик</label>
+                <label><input type="checkbox" value="review"> На правках</label>
+                <label><input type="checkbox" value="approved"> Утверждено</label>
+            </div>
+
+            <div class="tags-group">
+                <h3>Тип файла</h3>
+                <label><input type="checkbox" value="image"> Изображения</label>
+                <label><input type="checkbox" value="video"> Видео</label>
+                <label><input type="checkbox" value="audio"> Аудио</label>
+                <label><input type="checkbox" value="text"> Текст</label>
+            </div>
+
+            <div class="tags-group">
+                <h3>Пользовательские теги</h3>
+                <!-- Сюда JS будет добавлять теги из базы -->
+                <div id="user-tags-list">
+                    <p style="color: #888; font-size: 12px;">Пока тегов нет...</p>
+                </div>
+            </div>
+            
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" id="close-tags-modal">Отмена</button>
+                <button type="button" class="btn-primary" id="apply-tags-btn">Применить</button>
+            </div>
+        </div>
+    </div>
+
+        <!-- Модальное окно ввода пароля админа -->
+    <div class="modal-overlay" id="admin-modal">
+        <div class="modal-box" style="max-width: 300px;">
+            <h2>Вход для админа</h2>
+            <div class="input-group">
+                <label>Введите пароль</label>
+                <input type="password" id="admin-password" placeholder="****">
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" id="close-admin-modal">Отмена</button>
+                <button type="button" class="btn-primary" id="submit-admin-pass">Войти</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно редактирования ассета (Админ) -->
+    <div class="modal-overlay" id="edit-modal">
+        <div class="modal-box">
+            <h2>Редактирование</h2>
+            <form id="edit-form">
+                <input type="hidden" id="edit-id">
+                <div class="input-group">
+                    <label>Название</label>
+                    <input type="text" id="edit-title" required>
+                </div>
+                <div class="input-group">
+                    <label>Описание</label>
+                    <textarea id="edit-desc" rows="3"></textarea>
+                </div>
+                <div class="input-group">
+                    <label>Статус</label>
+                    <select id="edit-status" style="width: 100%; padding: 10px; background: #2a2a2a; color: white; border: 1px solid #444; border-radius: 6px;">
+                        <option value="draft">Черновик</option>
+                        <option value="review">На правках</option>
+                        <option value="approved">Утвержден</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Теги (через запятую)</label>
+                    <input type="text" id="edit-tags">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="close-edit-modal">Отмена</button>
+                    <button type="submit" class="btn-primary">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+        <!-- Модальное окно смены пароля админа -->
+    <div class="modal-overlay" id="change-pass-modal">
+        <div class="modal-box" style="max-width: 300px;">
+            <h2>Смена пароля</h2>
+            <div class="input-group">
+                <label>Новый пароль</label>
+                <input type="password" id="new-admin-pass" placeholder="Введите новый пароль">
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" id="close-pass-modal">Отмена</button>
+                <button type="button" class="btn-primary" id="save-new-pass">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    
+        <!-- Модальное окно для просмотра карточки ассета -->
+    <div class="modal-overlay" id="view-modal">
+        <div class="modal-box view-box">
+            <button class="close-view-btn" id="close-view-modal">✖</button>
+            
+            <div class="view-content">
+                <!-- Левая часть: Предпросмотр -->
+                <div class="view-preview" id="view-preview">
+                    <!-- Сюда JS вставит картинку или иконку -->
+                </div>
+
+                <!-- Правая часть: Информация -->
+                <div class="view-info">
+                    <h2 id="view-title">Название</h2>
+                    <p id="view-desc">Описание...</p>
+                    
+                    <!-- Блок с тегами -->
+                    <div class="view-tags" id="view-tags"></div>
+
+                    <!-- КНОПКИ АДМИНИСТРАТОРА (вот этого не хватает!) -->
+                    <div class="admin-actions hidden" id="admin-actions">
+                        <button class="btn-primary" id="edit-asset-btn" style="background-color: #3498db; margin-bottom: 10px;">Изменить данные</button>
+                        <button class="btn-primary" id="delete-asset-btn" style="background-color: #e74c3c;">Удалить навсегда</button>
+                    </div>
+
+                    <!-- Кнопка скачать -->
+                    <div class="view-actions" style="margin-top: auto;">
+                        <a href="#" id="download-btn" class="btn-primary" download>Скачать файл</a>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 

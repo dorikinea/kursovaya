@@ -260,6 +260,11 @@ h1 {
     outline: none;
 }
 
+.search-container input:focus {
+    background-color: #333;
+    box-shadow: 0 0 0 2px #6c5ce7; /* Подсветка при клике */
+}
+
 .icon-btn {
     background: none;
     border: none;
@@ -430,4 +435,185 @@ textarea {
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+}
+
+/* --- Группы тегов в фильтре --- */
+.tags-group {
+    margin-bottom: 20px;
+}
+
+.tags-group h3 {
+    font-size: 16px;
+    color: #aaa;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #333;
+    padding-bottom: 5px;
+}
+
+.tags-group label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.tags-group input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: #6c5ce7; /* Цвет галочки */
+}
+
+/* --- Окно просмотра ассета --- */
+.view-box {
+    max-width: 800px; /* Шире, чем форма загрузки */
+    padding: 0;
+    overflow: hidden;
+}
+
+.close-view-btn {
+    position: absolute;
+    top: 10px;
+    right: 15px;
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    z-index: 10;
+}
+
+.view-content {
+    display: flex;
+    flex-direction: row;
+    min-height: 400px;
+}
+
+.view-preview {
+    flex: 1;
+    background-color: #111;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+}
+
+.view-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain; /* Картинка не обрезается */
+}
+
+.view-preview .file-icon {
+    font-size: 100px;
+}
+
+.view-info {
+    flex: 1;
+    padding: 30px;
+    display: flex;
+    flex-direction: column;
+}
+
+.view-info h2 {
+    margin-bottom: 15px;
+    color: #6c5ce7;
+}
+
+.view-info p {
+    color: #ccc;
+    margin-bottom: 20px;
+    line-height: 1.5;
+    flex-grow: 1; /* Прижимает кнопку к низу */
+}
+
+.view-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.tag-badge {
+    background-color: #2a2a2a;
+    color: #aaa;
+    padding: 5px 10px;
+    border-radius: 15px;
+    font-size: 12px;
+    border: 1px solid #444;
+}
+
+.view-actions {
+    text-align: right;
+}
+
+.view-actions a {
+    display: inline-block;
+    text-decoration: none;
+    padding: 10px 20px;
+    width: auto;
+}
+
+/* Адаптив для мобилок */
+@media (max-width: 768px) {
+    .view-content {
+        flex-direction: column;
+    }
+    .view-preview {
+        height: 200px;
+    }
+}
+
+/* --- Статусы и теги на карточке --- */
+.card-preview {
+    position: relative; /* Чтобы позиционировать статус поверх картинки */
+}
+
+.status-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+    text-transform: uppercase;
+    color: #fff;
+}
+
+.status-draft { background-color: #f39c12; } /* Оранжевый */
+.status-review { background-color: #3498db; } /* Синий */
+.status-approved { background-color: #2ecc71; } /* Зеленый */
+
+.card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 10px;
+}
+
+.card-tags .tag-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+}
+
+.admin-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.view-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: auto; /* Прижимаем кнопку к низу */
+}
+
+/* Убираем странные отступы у ссылки-кнопки */
+.view-actions a {
+    text-decoration: none;
+    text-align: center;
 }
