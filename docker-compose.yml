@@ -1,0 +1,10 @@
+services:
+  asset-collector:
+    build: .
+    container_name: asset-collector-app
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./asset.db:/app/asset.db
+      - ./uploads:/app/uploads
+    restart: unless-stopped

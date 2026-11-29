@@ -1,8 +1,6 @@
 import com.sun.net.httpserver.HttpServer;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +15,9 @@ import java.util.UUID;
 
 public class Main {
     public static void main(String[] args) throws IOException {
+        // ИНИЦИАЛИЗАЦИЯ БАЗЫ ДАННЫХ (создаем таблицы и админа, если их нет)
+        DatabaseHandler.initDatabase();
+
         HttpServer server = HttpServer.create(new InetSocketAddress(8000), 0);
         
         // 1. Отдача статических файлов
@@ -88,11 +89,9 @@ public class Main {
                     if (contentType == null || !contentType.startsWith("multipart/form-data")) {
                         throw new RuntimeException("Invalid Content-Type");
                     }
-                    // Извлекаем boundary (границу между частями запроса)
                     String boundary = contentType.substring(contentType.indexOf("boundary=") + 9);
                     byte[] bodyBytes = exchange.getRequestBody().readAllBytes();
                     
-                    // Парсим данные
                     String result = parseAndSaveMultipart(bodyBytes, boundary);
                     
                     byte[] response = result.getBytes(StandardCharsets.UTF_8);
@@ -118,10 +117,11 @@ public class Main {
             exchange.getResponseBody().write(response);
             exchange.close();
         });
-                // 6. ОБРАБОТЧИК ПОЛУЧЕНИЯ ВСЕХ ТЕГОВ (для фильтра)
+
+        // 6. ОБРАБОТЧИК ПОЛУЧЕНИЯ ВСЕХ ТЕГОВ (для фильтра)
         server.createContext("/api/tags", exchange -> {
             String json = DatabaseHandler.getAllTags();
-            byte[] response = json.getBytes("UTF-8");
+            byte[] response = json.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
             exchange.sendResponseHeaders(200, response.length);
             exchange.getResponseBody().write(response);
@@ -132,10 +132,7 @@ public class Main {
         server.createContext("/api/admin/login", exchange -> {
             if ("POST".equals(exchange.getRequestMethod())) {
                 String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-                
-                // Проверяем по базе данных
                 String result = DatabaseHandler.checkAdminPassword(body);
-                
                 byte[] response = result.getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, response.length);
                 exchange.getResponseBody().write(response);
@@ -147,7 +144,6 @@ public class Main {
         server.createContext("/api/assets/update", exchange -> {
             if ("POST".equals(exchange.getRequestMethod())) {
                 String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-                // Формат данных: id|title|description|status|tags
                 String[] parts = body.split("\\|", -1);
                 if (parts.length == 5) {
                     String result = DatabaseHandler.updateAsset(
@@ -167,7 +163,6 @@ public class Main {
                 String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 int assetId = Integer.parseInt(body);
                 String result = DatabaseHandler.deleteAsset(assetId);
-                
                 byte[] response = result.getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, response.length);
                 exchange.getResponseBody().write(response);
@@ -175,12 +170,11 @@ public class Main {
             }
         });
 
-                // 10. СМЕНА ПАРОЛЯ АДМИНИСТРАТОРА
+        // 10. СМЕНА ПАРОЛЯ АДМИНИСТРАТОРА
         server.createContext("/api/admin/change-password", exchange -> {
             if ("POST".equals(exchange.getRequestMethod())) {
                 String newPassword = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 String result = DatabaseHandler.changeAdminPassword(newPassword);
-                
                 byte[] response = result.getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, response.length);
                 exchange.getResponseBody().write(response);
@@ -197,7 +191,6 @@ public class Main {
         String boundaryStr = "--" + boundary;
         String title = "", desc = "", tags = "", filePath = "", fileType = "text";
 
-        // Ищем границы в виде байтов
         byte[] boundaryBytes = boundaryStr.getBytes(StandardCharsets.UTF_8);
         int start = 0;
         
@@ -208,25 +201,21 @@ public class Main {
             int nextBoundaryIndex = indexOf(body, boundaryBytes, boundaryIndex + boundaryBytes.length);
             if (nextBoundaryIndex == -1) break;
 
-            // Вырезаем часть между границами
             int partStart = boundaryIndex + boundaryBytes.length;
             byte[] part = new byte[nextBoundaryIndex - partStart];
             System.arraycopy(body, partStart, part, 0, part.length);
             
-            // Разделяем заголовки и тело части (ищем двойной перенос строки)
             int headerEnd = indexOf(part, "\r\n\r\n".getBytes(StandardCharsets.UTF_8), 0);
             if (headerEnd != -1) {
                 String headers = new String(part, 0, headerEnd, StandardCharsets.UTF_8);
                 byte[] partBody = new byte[part.length - headerEnd - 4];
                 System.arraycopy(part, headerEnd + 4, partBody, 0, partBody.length);
                 
-                // Убираем последний перенос строки из тела
                 int bodyLen = partBody.length;
                 if (bodyLen >= 2 && partBody[bodyLen-2] == '\r' && partBody[bodyLen-1] == '\n') {
                     bodyLen -= 2;
                 }
 
-                // Если это файл
                 if (headers.contains("filename=\"")) {
                     String fileName = headers.substring(headers.indexOf("filename=\"") + 10, headers.indexOf("\"", headers.indexOf("filename=\"") + 10));
                     if (!fileName.isEmpty()) {
@@ -238,7 +227,6 @@ public class Main {
                         else if (fileName.matches("(?i).*\\.(mp3|wav|ogg)")) fileType = "audio";
                     }
                 } else {
-                    // Если это текстовое поле
                     String name = headers.substring(headers.indexOf("name=\"") + 6, headers.indexOf("\"", headers.indexOf("name=\"") + 6));
                     String value = new String(partBody, 0, bodyLen, StandardCharsets.UTF_8);
                     if (name.equals("title")) title = value;
@@ -251,7 +239,6 @@ public class Main {
         return DatabaseHandler.saveAsset(title, desc, filePath, fileType, tags);
     }
 
-    // Вспомогательный метод для поиска байтов в массиве
     private static int indexOf(byte[] array, byte[] target, int start) {
         outer:
         for (int i = start; i < array.length - target.length + 1; i++) {
@@ -266,6 +253,40 @@ public class Main {
 
 class DatabaseHandler {
     private static final String DB_URL = "jdbc:sqlite:asset.db";
+
+    // НОВЫЙ МЕТОД: Создает таблицы и админа при первом запуске
+    public static void initDatabase() {
+        try (Connection conn = DriverManager.getConnection(DB_URL)) {
+            String checkTable = "SELECT name FROM sqlite_master WHERE type='table' AND name='users'";
+            try (PreparedStatement pstmt = conn.prepareStatement(checkTable);
+                 ResultSet rs = pstmt.executeQuery()) {
+                if (!rs.next()) {
+                    System.out.println("Таблицы не найдены. Создаем структуру базы...");
+                    String[] sqls = {
+                        "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user');",
+                        "CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT, file_path TEXT NOT NULL, file_type TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', uploader_id INTEGER, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);",
+                        "CREATE TABLE IF NOT EXISTS tags (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL);",
+                        "CREATE TABLE IF NOT EXISTS asset_tags (asset_id INTEGER, tag_id INTEGER, PRIMARY KEY (asset_id, tag_id));",
+                        "CREATE TABLE IF NOT EXISTS favorites (user_id INTEGER, asset_id INTEGER, PRIMARY KEY (user_id, asset_id));",
+                        "INSERT INTO users (username, password, role) VALUES ('admin', '1111', 'admin');"
+                    };
+                    for (String sql : sqls) {
+                        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+                            stmt.executeUpdate();
+                        }
+                    }
+                    System.out.println("База данных успешно инициализирована!");
+                } else {
+                    // Если база есть, принудительно меняем пароль админу на 1111
+                    try (PreparedStatement stmt = conn.prepareStatement("UPDATE users SET password = '1111' WHERE role = 'admin'")) {
+                        stmt.executeUpdate();
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Ошибка инициализации БД: " + e.getMessage());
+        }
+    }
 
     public static String registerUser(String username, String password) {
         String sql = "INSERT INTO users(username, password) VALUES(?, ?)";
@@ -340,7 +361,7 @@ class DatabaseHandler {
         } catch (SQLException e) { return "ERROR: " + e.getMessage(); }
     }
 
-        public static String getAllAssets() {
+    public static String getAllAssets() {
         StringBuilder json = new StringBuilder("[");
         String sql = "SELECT id, title, description, file_path, file_type, status FROM assets";
         
@@ -372,7 +393,6 @@ class DatabaseHandler {
         return json.toString();
     }
 
-    // Вспомогательный метод для получения тегов конкретного ассета
     private static String getTagsForAsset(Connection conn, int assetId) throws SQLException {
         StringBuilder tagsJson = new StringBuilder("[");
         String sql = "SELECT t.name FROM tags t JOIN asset_tags at ON t.id = at.tag_id WHERE at.asset_id = ?";
@@ -391,7 +411,7 @@ class DatabaseHandler {
         return tagsJson.toString();
     }
 
-        public static String getAllTags() {
+    public static String getAllTags() {
         StringBuilder json = new StringBuilder("[");
         String sql = "SELECT name FROM tags ORDER BY name";
         try (Connection conn = DriverManager.getConnection(DB_URL);
@@ -408,10 +428,9 @@ class DatabaseHandler {
         return json.toString();
     }
 
-        public static String updateAsset(int id, String title, String desc, String status, String tags) {
+    public static String updateAsset(int id, String title, String desc, String status, String tags) {
         String sql = "UPDATE assets SET title = ?, description = ?, status = ? WHERE id = ?";
         try (Connection conn = DriverManager.getConnection(DB_URL)) {
-            // 1. Обновляем основные данные
             try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
                 pstmt.setString(1, title);
                 pstmt.setString(2, desc);
@@ -420,32 +439,27 @@ class DatabaseHandler {
                 pstmt.executeUpdate();
             }
 
-            // 2. Удаляем старые теги
             try (PreparedStatement pstmt = conn.prepareStatement("DELETE FROM asset_tags WHERE asset_id = ?")) {
                 pstmt.setInt(1, id);
                 pstmt.executeUpdate();
             }
 
-            // 3. Добавляем новые теги (если есть)
             if (tags != null && !tags.trim().isEmpty()) {
                 String[] tagArray = tags.split(",");
                 for (String tagName : tagArray) {
                     tagName = tagName.trim();
                     if (tagName.isEmpty()) continue;
                     
-                    // Создаем тег, если нет
                     try (PreparedStatement pstmtTag = conn.prepareStatement("INSERT OR IGNORE INTO tags(name) VALUES(?)")) {
                         pstmtTag.setString(1, tagName);
                         pstmtTag.executeUpdate();
                     }
-                    // Получаем ID
                     int tagId = 0;
                     try (PreparedStatement pstmtGet = conn.prepareStatement("SELECT id FROM tags WHERE name = ?")) {
                         pstmtGet.setString(1, tagName);
                         ResultSet rsTag = pstmtGet.executeQuery();
                         if (rsTag.next()) tagId = rsTag.getInt(1);
                     }
-                    // Связываем
                     if (tagId > 0) {
                         try (PreparedStatement pstmtLink = conn.prepareStatement("INSERT OR IGNORE INTO asset_tags(asset_id, tag_id) VALUES(?, ?)")) {
                             pstmtLink.setInt(1, id);
@@ -461,12 +475,10 @@ class DatabaseHandler {
 
     public static String deleteAsset(int id) {
         try (Connection conn = DriverManager.getConnection(DB_URL)) {
-            // Удаляем связи с тегами
             try (PreparedStatement pstmt = conn.prepareStatement("DELETE FROM asset_tags WHERE asset_id = ?")) {
                 pstmt.setInt(1, id);
                 pstmt.executeUpdate();
             }
-            // Удаляем сам ассет
             try (PreparedStatement pstmt = conn.prepareStatement("DELETE FROM assets WHERE id = ?")) {
                 pstmt.setInt(1, id);
                 pstmt.executeUpdate();
@@ -475,8 +487,7 @@ class DatabaseHandler {
         } catch (SQLException e) { return "ERROR: " + e.getMessage(); }
     }
 
-        public static String changeAdminPassword(String newPassword) {
-        // Обновляем пароль для пользователя с ролью 'admin'
+    public static String changeAdminPassword(String newPassword) {
         String sql = "UPDATE users SET password = ? WHERE role = 'admin'";
         try (Connection conn = DriverManager.getConnection(DB_URL);
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -489,7 +500,7 @@ class DatabaseHandler {
         }
     }
 
-        public static String checkAdminPassword(String password) {
+    public static String checkAdminPassword(String password) {
         String sql = "SELECT id FROM users WHERE role = 'admin' AND password = ?";
         try (Connection conn = DriverManager.getConnection(DB_URL);
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
