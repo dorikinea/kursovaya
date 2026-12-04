@@ -1,5 +1,5 @@
 1. Клонируйте репозиторий:
-git clone https://github.com/dorikin-zea/kursovaya.git
+git clone https://github.com/dorikinea/kursovaya.git
 cd kursovaya
 
 2. Соберите и запустите контейнер:
